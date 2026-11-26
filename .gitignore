@@ -1,0 +1,13 @@
+# Secrets and local state. Never commit a key.
+.env
+.env.*
+*.key
+*.pem
+credentials.json
+flagsmith.env
+# Local CLI state
+.flagsmith/
+# OS and editor files
+.DS_Store
+.vscode/
+.idea/

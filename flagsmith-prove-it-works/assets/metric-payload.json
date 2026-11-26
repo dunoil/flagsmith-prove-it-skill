@@ -1,0 +1,1 @@
+{"aggregation":"occurrence","definition":{"event":"<event name, case-sensitive, must match the code exactly>","version":1},"direction":"up","name":"<metric name>"}

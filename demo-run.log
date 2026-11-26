@@ -1,0 +1,51 @@
+Flagsmith Prove It Works, demo run
+Date: 2026-11-26, Flagsmith Cloud, project OnboardLift (ID 56417), Production environment
+Mode: read-only plus dry-run planning only. No flags created, no experiment started or changed, no events sent.
+Environment key prefix: Yi8w (full key never printed)
+
+== 1. flagsmith --version ==
+flagsmith version v2.0.0
+
+== 2. flagsmith config ==
+Config file    -                                default
+Project        56417                            env
+Organisation   -                                default
+Environment    <ENV-KEY-REDACTED>           env
+API            https://api.flagsmith.com        default
+SDK API        https://edge.api.flagsmith.com   default
+
+== 3. flagsmith evaluate onboarding_variant --identity demo-test-001 --json ==
+{
+  "name": "onboarding_variant",
+  "enabled": true,
+  "value": "control",
+  "reason": "DEFAULT",
+  "variant": "control"
+}
+
+== 4. flagsmith evaluate onboarding_variant --identity demo-test-001 --jq '{variant: .variant, enabled: .enabled, value: .value}' ==
+{"enabled":true,"value":"control","variant":"control"}
+
+== 5. flagsmith evaluate --identity demo-test-001 --jq '.flags | keys' ==
+["onboarding_variant","show_demo_button"]
+
+== 6. flagsmith api --sdk api/v1/flags/ --json --jq '.[] | .feature.name' ==
+show_demo_button
+onboarding_variant
+
+== 7. flagsmith flag list --json (expected: needs a Master API key) ==
+Error: OS keychain unavailable: exec: "dbus-launch": executable file not found in $PATH
+Set FLAGSMITH_API_KEY to use a Master API key instead.
+
+== 8. flagsmith api api/v1/environments/<ENV-KEY>/experiments/523/ --json (expected: needs a Master API key) ==
+Error: OS keychain unavailable: exec: "dbus-launch": executable file not found in $PATH
+Set FLAGSMITH_API_KEY to use a Master API key instead.
+
+== 9. flagsmith evaluate onboarding_variant --identity demo-test-001 --test ==
+Feature   onboarding_variant
+Enabled   on
+Value     control
+Variant   control
+Reason    DEFAULT
+
+End of demo run.
