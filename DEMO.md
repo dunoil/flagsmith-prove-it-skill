@@ -3,6 +3,12 @@
 Date: 26 Nov 2026. Full output: `demo-run.log` (redacted, the environment
 key appears only as its first 4 characters, `Yi8w`).
 
+Update, same day: the create, start, results, and rollout paths that this
+demo could not test were live-tested the same evening with a Master API
+Key in a throwaway organisation. The full transcript is in `LIVE-TEST.md`
+at the repo root. Finding 3 below is superseded by that test: the payloads
+are now live-tested, not docs-verified.
+
 ## Setup
 
 - Flagsmith CLI v2.0.0, installed with `curl -fsSL https://get.flagsmith.com | sh`.
@@ -39,7 +45,7 @@ The skill scripts were also tested on this VM:
   passed live, printed the evaluated flag with `--jq` and passed `--test`.
 - `scripts/plan.sh --flag onboarding_variant --metric signup_completed --event signup_completed --project 56417`:
   printed the full plan, ran nothing.
-- `scripts/rollout.sh --flag onboarding_variant --winner treatment --loser control`:
+- `scripts/rollout.sh --flag onboarding_variant --winner treatment --loser control --experiment 523 --winner-variant-id <id>`:
   dry-run printed the rollback command first, changed nothing.
 - `scripts/rollout.sh ... --execute --confirm "yes"`: refused, exit 2,
   "confirm phrase did not match", nothing changed.
@@ -74,9 +80,12 @@ The skill scripts were also tested on this VM:
 3. **The CLI has no direct experiment or metric command.** There is no
    `flagsmith experiment` and no `flagsmith metric`. Both go through
    `flagsmith api` with the raw endpoints from the Flagsmith docs. The
-   payloads in `references/experiment-api.md` and `assets/` are
-   docs-verified, not live-tested here, because the demo had no Master API
-   Key and never creates anything against the live project.
+   payloads in `references/experiment-api.md` and `assets/` were
+   docs-verified when this demo ran, and were live-tested the same
+   evening: see `LIVE-TEST.md`. The live test also corrected two things
+   the docs alone did not make clear: `control` cannot be added as a
+   variation (it is a reserved key), and the rollout completes the
+   experiment instead of re-weighting the flag.
 4. **A second flag already exists in the project.** `show_demo_button`
    (disabled, static) predates this skill and was left untouched. The
    skill only ever names the flag the user asked for.

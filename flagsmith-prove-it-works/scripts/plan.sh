@@ -73,9 +73,10 @@ Step 1, verify (read-only):
 
 Step 2, create the flag (needs Master API Key or OAuth login):
   flagsmith feature create $FLAG --value $CONTROL_VALUE --enabled
-  flagsmith feature variant add $FLAG --value $CONTROL_VALUE --key control --weight 0
   flagsmith feature variant add $FLAG --value $TREATMENT_VALUE --key treatment --weight 0
   flagsmith feature get $FLAG --json
+  (Only non-control variations are added: control is a reserved variant
+  key and cannot be added. Control is the flag's default value.)
 
 Step 3, create the metric (needs Master API Key or OAuth login):
   flagsmith api api/v1/environments/<environment key>/experiment-metrics/ --input assets/metric-payload.json --json --jq '{id, name}'
@@ -86,18 +87,23 @@ Step 4, create the experiment, 50/50, do NOT start it yet (needs Master API Key 
   Payload: see assets/experiment-payload.json (feature, name, hypothesis, metric with expected_direction increase, 50/50 rollout)
 
 Step 5, code changes, then start (needs approval of the code diff first, then of the start):
-  flagsmith api api/v1/environments/<environment key>/experiments/<id>/start/ --json
+  flagsmith api api/v1/environments/<environment key>/experiments/<id>/start/ -X POST --json
   flagsmith api api/v1/environments/<environment key>/experiments/<id>/ --json --jq '{id, status}'
+  (Start is a bodiless POST: -X POST is required, or the API returns 405.)
 
 Step 6, read the result (needs Master API Key or OAuth login):
   scripts/results.sh --experiment <id>
 
 Step 7, roll the winner out (needs a typed approval, see scripts/rollout.sh):
-  scripts/rollout.sh --flag $FLAG --winner <winner> --loser <loser> --dry-run
-  scripts/rollout.sh --flag $FLAG --winner <winner> --loser <loser> --confirm "ROLL OUT $FLAG <winner> TO 100%"
+  scripts/rollout.sh --flag $FLAG --winner <winner> --loser <loser> --experiment <id> --winner-variant-id <id> --dry-run
+  scripts/rollout.sh --flag $FLAG --winner <winner> --loser <loser> --experiment <id> --winner-variant-id <id> --execute --confirm "ROLL OUT $FLAG <winner> TO 100%"
+  (The rollout completes the experiment with rollout_decision "variant"
+  plus the winner's multivariate option id, or "control". Do not use
+  flag update while the experiment is running: variations are locked and
+  it does not change what enrolled identities see.)
 
-Rollback, ready before any rollout:
-  flagsmith flag update $FLAG --weight control=50 --weight treatment=50
+Rollback, ready before any rollout (runs after completion only):
+  flagsmith flag update $FLAG --weight <winner>=0 --yes
 
 End of plan.
 EOF

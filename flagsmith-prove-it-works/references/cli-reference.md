@@ -5,9 +5,11 @@ Full command reference: https://github.com/Flagsmith/flagsmith-cli (README) and
 https://docs.flagsmith.com/clients/cli
 
 Every command below was checked against the CLI v2.0.0 `--help` output on
-26 Nov 2026. Commands marked "live tested" were also run against the real
-Flagsmith Cloud project OnboardLift (ID 56417, Production environment).
-The demo run is in `DEMO.md` and `demo-run.log` at the repo root.
+26 Nov 2026. Commands marked "live tested" were also run against real
+Flagsmith Cloud. The demo run is in `DEMO.md` and `demo-run.log` at the
+repo root (read-only, OnboardLift project). The full live test, which
+created a flag, a metric, and an experiment and completed it, is in
+`LIVE-TEST.md` at the repo root (ProveIt Test organisation).
 
 ## Verified commands
 
@@ -18,23 +20,24 @@ The demo run is in `DEMO.md` and `demo-run.log` at the repo root.
 | `flagsmith init --project <project> --environment <key>` | Bind a directory to a project, writes `flagsmith.json` | OAuth login | Help only |
 | `flagsmith login` / `logout` | Browser OAuth (PKCE, loopback) | Browser | Not tested, needs a browser |
 | `flagsmith auth status` | Identity, organisations, credential source, token expiry | OAuth login | No, keychain error (see below) |
-| `flagsmith project list --json --jq ...` | List projects | Master API Key or OAuth | No, keychain error |
-| `flagsmith environment list --project <project> --json --jq ...` | List environments | Master API Key or OAuth | No, keychain error |
+| `flagsmith project list --json --jq ...` | List projects | Master API Key or OAuth | Yes, live test |
+| `flagsmith environment list --project <project> --json --jq ...` | List environments | Master API Key or OAuth | Yes, live test |
 | `flagsmith environment document` | Output the local-evaluation environment document | Master API Key or OAuth | No, keychain error |
 | `flagsmith flag list --json --jq ...` | List flags in the current environment | Master API Key or OAuth | No, keychain error |
 | `flagsmith flag get <feature> --json` | Show one flag's state | Master API Key or OAuth | No, keychain error |
-| `flagsmith flag update <feature> --weight <key>=<pct>` | Re-weight a multivariate flag's variants | Master API Key or OAuth | Help only |
+| `flagsmith flag update <feature> --weight <key>=<pct> --yes` | Re-weight a multivariate flag's variants | Master API Key or OAuth | Yes, live test |
 | `flagsmith flag enable` / `disable <feature>` | Toggle a flag | Master API Key or OAuth | Help only |
 | `flagsmith feature list --json` | List project features | Master API Key or OAuth | Help only |
-| `flagsmith feature get <feature> --json` | Show a feature and its variants | Master API Key or OAuth | No, keychain error |
-| `flagsmith feature create <name> --value <v> --enabled` | Create a feature | Master API Key or OAuth | Help only |
-| `flagsmith feature variant add <feature> --value <v> --key <k> --weight <n>` | Add a keyed variant | Master API Key or OAuth | Help only |
+| `flagsmith feature get <feature> --json` | Show a feature and its variants | Master API Key or OAuth | Yes, live test |
+| `flagsmith feature create <name> --value <v> --enabled` | Create a feature | Master API Key or OAuth | Yes, live test |
+| `flagsmith feature variant add <feature> --value <v> --key <k> --weight <n>` | Add a keyed variant | Master API Key or OAuth | Yes, live test |
 | `flagsmith feature variant list` / `update` / `delete` | Manage variants | Master API Key or OAuth | Help only |
 | `flagsmith evaluate [feature] --identity <id> --json --jq ...` | The flags an SDK resolves for an identity | Environment key alone | Yes |
 | `flagsmith evaluate <feature> --identity <id> --test` | Exit non-zero when the flag is disabled | Environment key alone | Yes, exit 0 |
-| `flagsmith api <path> --json --jq ...` | Call any Admin API endpoint | Master API Key or OAuth | No, keychain error |
+| `flagsmith api <path> --json --jq ...` | Call any Admin API endpoint | Master API Key or OAuth | Yes, live test |
 | `flagsmith api --sdk <path> --json --jq ...` | Call the SDK API with the environment key | Environment key alone | Yes, `api/v1/flags/` |
-| `flagsmith api <path> --input -` | Read a JSON body from stdin | Master API Key or OAuth | Help only |
+| `flagsmith api <path> --input -` | Read a JSON body from stdin | Master API Key or OAuth | Yes, live test |
+| `flagsmith api <path> -X POST` | Bodiless POST (start, results refresh, complete) | Master API Key or OAuth | Yes, live test |
 
 ## The headless-machine finding
 
@@ -70,6 +73,15 @@ output lists every command, and neither appears in it.
   `FLAGSMITH_ENVIRONMENT_KEY` (SDK, a client-side or server-side key).
 - Self-hosted: `--api-url` or `FLAGSMITH_API_URL`.
 - `flagsmith.json` holds no secrets and is safe to commit.
+- `flagsmith api` defaults to GET. A call with a JSON body (`--input`)
+  implies POST, but a bodiless POST needs `-X POST`: start, results
+  refresh, and complete all fail with 405 without it.
+- `flag update` prompts for confirmation. In a non-interactive run pass
+  `--yes`, or the CLI refuses with "pass --yes to confirm".
+- `control` is a reserved variant key. It cannot be added with
+  `feature variant add` and cannot be weighted with `--weight control=...`.
+  Control is the flag's default value; only non-control variations have
+  ids and weights.
 
 ## jq shape warning, verified live
 

@@ -49,7 +49,7 @@ the CLI reports the OS keychain is unavailable on a headless machine and
 asks for FLAGSMITH_API_KEY instead).
 
 Run these once FLAGSMITH_API_KEY is set, or after 'flagsmith login':
-  flagsmith api api/v1/environments/<environment key>/experiments/$EXPERIMENT/results/refresh/ --json
+  flagsmith api api/v1/environments/<environment key>/experiments/$EXPERIMENT/results/refresh/ -X POST --json
   flagsmith api api/v1/environments/<environment key>/experiments/$EXPERIMENT/results/ --json --jq '.'
 
 Dashboard link:
@@ -59,7 +59,8 @@ EOF
 fi
 
 echo "--- refresh results for experiment $EXPERIMENT (allowed once per 5 minutes) ---"
-flagsmith api "api/v1/environments/$ENV_KEY/experiments/$EXPERIMENT/results/refresh/" --json --jq '{status}'
+# Refresh is a bodiless POST: flagsmith api defaults to GET, so -X POST is required.
+flagsmith api "api/v1/environments/$ENV_KEY/experiments/$EXPERIMENT/results/refresh/" -X POST --json --jq '{status}'
 
 echo "--- results ---"
 flagsmith api "api/v1/environments/$ENV_KEY/experiments/$EXPERIMENT/results/" --json --jq '.'

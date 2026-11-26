@@ -11,7 +11,7 @@ the job.
 | Plan | Before any mutation | User reads `scripts/plan.sh` output and approves the exact commands |
 | Code changes | Before editing code | User approves the shown diff |
 | Start the experiment | Before `.../experiments/<id>/start/` | User approves, after the code is in place |
-| Rollout to 100 percent | Before `flag update --weight winner=100` | User types the exact phrase `ROLL OUT <flag> <winner> TO 100%` |
+| Rollout to 100 percent | Before `.../experiments/<id>/complete/` | User types the exact phrase `ROLL OUT <flag> <winner> TO 100%` |
 
 A plain "yes", "ok", or "go ahead" does not pass the rollout gate. The
 typed phrase exists so the approval cannot be accidental and cannot be
@@ -20,16 +20,24 @@ reused for a different flag or winner.
 ## Rollback, ready before the rollout
 
 `scripts/rollout.sh` prints the rollback command before any change is
-made, and prints it again after the change. The rollback is:
+made, and prints it again after the change. The rollout itself completes
+the experiment, which is irreversible: it cannot be reopened. The
+rollback after completion re-weights the flag, now that the variations
+are unlocked:
 
 ```bash
-flagsmith flag update <flag> --weight <winner>=50 --weight <loser>=50
+flagsmith flag update <flag> --weight <winner>=0 --yes
 ```
 
-with the previous weights substituted if they were not 50/50. If the
-verification after a rollout fails for any identity, run the rollback at
-once and report that the rollout was reverted, instead of debugging in
-production.
+That returns every identity to control, which is the flag's default
+value. It was verified live: after completing an experiment with the
+treatment variant, this command returned all tested identities to
+control. `--yes` is required in a non-interactive run. Do not try to
+roll back with `flag update` while the experiment is still running: the
+variations are locked and the experiment rollout governs evaluation, so
+the change does not take effect. If the verification after a rollout
+fails for any identity, run the rollback at once and report that the
+rollout was reverted, instead of debugging in production.
 
 ## Key handling
 

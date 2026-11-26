@@ -28,8 +28,10 @@ flagsmith-prove-it-works/
   assets/
     metric-payload.json    Metric creation payload template
     experiment-payload.json  Experiment creation payload template
+    complete-payload.json  Experiment completion payload template
 DEMO.md                    Demo run summary, with token count
 demo-run.log               Full redacted output of the demo run
+LIVE-TEST.md               Full live test transcript: flag, metric, experiment created, started, read, completed, rolled back
 ```
 
 ## Install
@@ -75,9 +77,9 @@ before running any of them.
 - Keys travel only in environment variables and are never printed in full
   or committed. See `flagsmith-prove-it-works/references/safety.md`.
 
-## Demo run
+## Demo run and live test
 
-Run on 26 Nov 2026 against the real Flagsmith Cloud project OnboardLift
+Demo run on 26 Nov 2026 against the real Flagsmith Cloud project OnboardLift
 (ID 56417, Production environment), read-only plus dry-run planning only.
 No flags created, no experiment started or changed, no events sent.
 
@@ -99,22 +101,46 @@ No flags created, no experiment started or changed, no events sent.
 skill uses `--json` with `--jq` and asks for only the fields the next step
 needs.
 
+Live test, same day, in a throwaway organisation (ProveIt Test, ID 42202)
+with a Master API Key. Full transcript: `LIVE-TEST.md`.
+
+- Flag `prove_it_demo` created (id 305290), treatment variation added
+  (id 37163). `control` cannot be added as a variation: it is a reserved
+  key, and the API returns 400.
+- Metric `prove_it_signup_completed` created (id 601) with the exact
+  payload from the Flagsmith docs.
+- Experiment created (id 608), started, 10 test identities exposed
+  (7 control, 3 treatment), 6 signup events sent, results read live:
+  control 3 of 7 converted, treatment 3 of 3, inference null (10
+  exposures are too few for the Bayesian engine).
+- Rollout: `flag update` while running does not change evaluation
+  (variations are locked). The rollout completes the experiment with
+  `rollout_decision: "variant"` and `rollout_variant: 37163`. After
+  completion all 6 tested identities resolved to treatment. Rollback
+  with `flag update --weight treatment=0 --yes` returned everyone to
+  control. The test Master API Key is still active: revoke it in the
+  dashboard (ProveIt Test organisation, Organisation Settings, API
+  Access). It is scoped to the throwaway organisation only.
+
 ## Honest limits
 
 - The Flagsmith CLI v2.0.0 has no direct experiment or metric command.
   Both go through `flagsmith api` with the raw endpoints from the
   Flagsmith docs. The payloads in this skill come from the official guide
-  "Set Up an Experiment with a Coding Agent" and are labelled
-  docs-verified, not live-tested here, because the demo run had no Master
-  API Key and this skill never creates anything against the live project.
+  "Set Up an Experiment with a Coding Agent" and were live-tested on
+  26 Nov 2026 (see `LIVE-TEST.md`), including two corrections the docs
+  alone did not make clear: `control` is a reserved variant key, and the
+  rollout completes the experiment instead of re-weighting the flag.
 - On a headless machine, OAuth login cannot work (no OS keychain), so
   management commands need a Master API Key created by the user in the
   Flagsmith dashboard.
-- The demo run proves the read-only and dry-run paths live. The create,
-  start, results, and rollout paths are verified against the CLI `--help`
-  output and the Flagsmith docs, and the scripts refuse to run a rollout
-  without the typed approval phrase, but they were not executed against
-  live production data in this demo.
+- The live test ran 10 exposures, far too few for the Bayesian engine to
+  call a winner (inference null). The skill tells the user to report
+  exposure counts and how much traffic would raise confidence, instead
+  of calling a small sample final.
+- Completing an experiment is irreversible. The skill gates it behind a
+  typed approval, and the rollback after completion is a flag re-weight,
+  verified live.
 - The skill does not send traffic. The user runs their own simulator or
   waits for real users, then reads the result with `scripts/results.sh`.
 

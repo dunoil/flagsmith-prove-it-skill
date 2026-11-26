@@ -73,7 +73,11 @@ list`, and `flagsmith api` (Admin API) all fail with
 $PATH`, and the CLI itself says to set `FLAGSMITH_API_KEY` instead. On a
 headless machine there is no browser OAuth and no keyring, so the Master API
 Key is the only route to management commands. See
-`references/cli-reference.md` for the full verified table.
+`references/cli-reference.md` for the full verified table. A full live
+test with a Master API Key on 26 Nov 2026 (see `LIVE-TEST.md` at the repo
+root) proved the management route works end to end: project and
+environment list, feature create and get, variant add, flag update, and
+every `flagsmith api` call in this skill ran against real Flagsmith Cloud.
 
 For read-only checks the environment key is enough. For creating a flag, a
 metric, an experiment, or a rollout, you need OAuth login or a Master API
@@ -145,9 +149,11 @@ flagsmith feature create <flag> --value control --enabled
 flagsmith feature variant add <flag> --value <value> --key <key> --weight 0
 ```
 
-Add one variation per version, each with a key. Every variation needs a
-key: one without a key records no exposures. `control` is reserved for the
-flag's own value, and `--variants` on `feature create` cannot set keys, so
+Add one variation per non-control version, each with a key. Every
+variation needs a key: one without a key records no exposures. `control`
+is the flag's own default value and cannot be added as a variation:
+`control` is a reserved variant key, and the API returns 400 if you try
+(verified live). `--variants` on `feature create` cannot set keys, so
 add variants with `feature variant add` one by one. Verify with
 `flagsmith feature get <flag> --json`.
 
@@ -184,7 +190,9 @@ flagsmith api api/v1/environments/<environment key>/experiments/ \
 
 The payload sets a 50/50 split across the two variations and names the
 metric from step 3 as the primary metric with expected direction
-`increase`. Creating the experiment does not start it. Do not start it
+`increase`. Only non-control variations are listed in the payload;
+control is the flag's default value and gets the rest of the allocation.
+Creating the experiment does not start it. Do not start it
 yet: starting locks the flag and turns on the rollout.
 
 ## Step 5: show the code changes, get approval, then start it
@@ -206,11 +214,13 @@ until the user confirms. Then:
 Once the changes are in, start the experiment only after approval:
 
 ```bash
-flagsmith api api/v1/environments/<environment key>/experiments/<id>/start/ --json
+flagsmith api api/v1/environments/<environment key>/experiments/<id>/start/ -X POST --json
 flagsmith api api/v1/environments/<environment key>/experiments/<id>/ --json --jq '{id, status}'
 ```
 
-Check the status is `running`.
+Check the status is `running`. The start call is a bodiless POST, so
+`-X POST` is required: `flagsmith api` defaults to GET, and without it
+the API returns 405 Method Not Allowed (verified live).
 
 ## Step 6: traffic, then read the result
 
@@ -227,9 +237,11 @@ scripts/results.sh --experiment <id>
 That script runs:
 
 ```bash
-flagsmith api api/v1/environments/<environment key>/experiments/<id>/results/refresh/ --json
+flagsmith api api/v1/environments/<environment key>/experiments/<id>/results/refresh/ -X POST --json
 flagsmith api api/v1/environments/<environment key>/experiments/<id>/results/ --json --jq '.'
 ```
+
+The refresh call is also a bodiless POST and needs `-X POST`.
 
 Finish with a link to the experiment in the dashboard:
 
@@ -254,7 +266,8 @@ This is the step that changes production. It needs all three:
 Default: dry-run first.
 
 ```bash
-scripts/rollout.sh --flag <flag> --winner <winner> --loser <loser> --dry-run
+scripts/rollout.sh --flag <flag> --winner <winner> --loser <loser> \
+  --experiment <id> --winner-variant-id <id> --dry-run
 ```
 
 That prints the exact rollout command and its rollback. To run it for real,
@@ -262,14 +275,36 @@ the user must type the confirm phrase:
 
 ```bash
 scripts/rollout.sh --flag <flag> --winner <winner> --loser <loser> \
-  --confirm "ROLL OUT <flag> <winner> TO 100%"
+  --experiment <id> --winner-variant-id <id> \
+  --execute --confirm "ROLL OUT <flag> <winner> TO 100%"
 ```
 
-The script re-weights the same flag, it never creates a new flag:
+The rollout completes the experiment. That is the only way to roll a
+winner out while the experiment is running, and it is irreversible:
+the experiment cannot be reopened. The script calls:
 
 ```bash
-flagsmith flag update <flag> --weight <winner>=100 --weight <loser>=0
+flagsmith api api/v1/environments/<environment key>/experiments/<id>/complete/ \
+  -X POST --input assets/complete-payload.json --json
 ```
+
+with payload `{"rollout_decision": "variant", "rollout_variant": <id>}`
+to roll out one variation, where the id is the numeric multivariate
+option id of the winner (find it with `flagsmith feature get <flag>
+--json`); or `{"rollout_decision": "control"}` to roll out control; or
+`{"rollout_decision": "disable"}` to disable the flag. `rollout_variant`
+is required only for `variant`. The variant key (`treatment`), its upper
+case form, and the variation UUID are all rejected with 400 "is not a
+valid choice" (verified live).
+
+Do not roll out with `flagsmith flag update` while the experiment is
+running. Verified live: while running, the variations are locked and the
+experiment rollout governs evaluation, so `flag update --weight
+treatment=100` changes the flag's environment state but enrolled
+identities still split 50/50. Two more facts from the same live test:
+`flag update` prompts for confirmation and needs `--yes` in a
+non-interactive run, and `--weight control=...` cannot be used because
+control has no variant key.
 
 Verify the rollout immediately, for a fresh identity and for an identity
 that was in the losing variant:
@@ -280,11 +315,16 @@ flagsmith evaluate <flag> --identity <loser-id> --jq '{variant: .variant}'
 ```
 
 Both must now resolve to the winner. If either does not, run the rollback
-at once:
+at once. The rollback runs only after completion, when the variations
+are unlocked:
 
 ```bash
-flagsmith flag update <flag> --weight <winner>=50 --weight <loser>=50
+flagsmith flag update <flag> --weight <winner>=0 --yes
 ```
+
+That returns everyone to control, the flag's default value. It was
+verified live: after completing an experiment with the treatment
+variant, this command returned all tested identities to control.
 
 Then report: winner, win probability, exposure counts, the dashboard link,
 and the rollback command that would undo the rollout.
@@ -300,7 +340,9 @@ Token count is judged, so keep output small and record the count.
   use `.flags.<flag>.variant`. A wrong shape returns `null`, not an error.
 - The demo run for this skill is in `DEMO.md` and `demo-run.log` at the
   repo root: 9 read-only commands, 1,985 bytes of output, 51 lines, about
-  496 tokens (characters divided by 4).
+  496 tokens (characters divided by 4). The full live test, which created
+  a flag, a metric, and an experiment and completed it, is in
+  `LIVE-TEST.md` at the repo root, with its own counts.
 - Record the token count of every real run the same way and put it in the
   report, so the next run can be compared with it.
 
@@ -327,8 +369,9 @@ Before calling the job done, confirm each item and say so in the report:
       after the code was in.
 - [ ] Results read: exposures per variant, conversion rate per variant,
       win probability, dashboard link.
-- [ ] Winner rolled out to 100 percent with the same flag, verified with
-      `evaluate` for two identities, rollback command recorded.
+- [ ] Winner rolled out to 100 percent by completing the experiment
+      with the correct `rollout_decision`, verified with `evaluate`
+      for two identities, rollback command recorded.
 - [ ] No key printed in full, no key committed, token count recorded.
 
 ## Files in this skill
@@ -339,13 +382,15 @@ Before calling the job done, confirm each item and say so in the report:
   nothing.
 - `scripts/results.sh`: refreshes and reads experiment results, needs a
   Master API Key or OAuth login.
-- `scripts/rollout.sh`: dry-run by default, typed approval to run, prints
-  the rollback first.
+- `scripts/rollout.sh`: completes the experiment to roll the winner
+  out, dry-run by default, typed approval to run, prints the rollback
+  first.
 - `references/cli-reference.md`: the CLI commands this skill uses, with
   what was verified live and what needs which credential.
 - `references/experiment-api.md`: the exact `flagsmith api` payloads for
-  the metric, the experiment, starting, and results.
+  the metric, the experiment, starting, results, completing, and rollback.
 - `references/safety.md`: approval gates, key handling, and stop
   conditions.
 - `assets/metric-payload.json`: metric creation payload template.
 - `assets/experiment-payload.json`: experiment creation payload template.
+- `assets/complete-payload.json`: experiment completion payload template.
