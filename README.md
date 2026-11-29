@@ -11,6 +11,30 @@ Flagsmith, 26 to 29 Nov 2026). The Track 04 idea is "Prove it works: set up
 an experiment and roll the winner out to everyone". The winning skills may
 be merged into the official Flagsmith skills repo.
 
+## Install
+
+Copy the skill directory into your agent's skills folder. For Claude Code:
+
+```bash
+cp -r flagsmith-prove-it-works ~/.claude/skills/flagsmith-prove-it-works
+```
+
+Or keep it in a project, under `.claude/skills/flagsmith-prove-it-works/`.
+The skill works with any coding agent that follows the Agent Skills spec
+(https://agentskills.io/specification).
+
+Install the Flagsmith CLI (v2.0.0 or later):
+
+```bash
+curl -fsSL https://get.flagsmith.com | sh
+```
+
+Flagsmith in one line: the skill drives one multivariate flag and one
+experiment in Flagsmith Cloud through the Flagsmith CLI, from setup to
+win probability to rolling the winner out to everyone with the same flag.
+Management commands need a Master API Key or an OAuth login; read-only
+checks work with an environment key alone.
+
 ## What is in this repo
 
 ```text
@@ -32,24 +56,6 @@ flagsmith-prove-it-works/
 DEMO.md                    Demo run summary, with token count
 demo-run.log               Full redacted output of the demo run
 LIVE-TEST.md               Full live test transcript: flag, metric, experiment created, started, read, completed, rolled back
-```
-
-## Install
-
-Copy the skill directory into your agent's skills folder. For Claude Code:
-
-```bash
-cp -r flagsmith-prove-it-works ~/.claude/skills/flagsmith-prove-it-works
-```
-
-Or keep it in a project, under `.claude/skills/flagsmith-prove-it-works/`.
-The skill works with any coding agent that follows the Agent Skills spec
-(https://agentskills.io/specification).
-
-Install the Flagsmith CLI (v2.0.0 or later):
-
-```bash
-curl -fsSL https://get.flagsmith.com | sh
 ```
 
 ## How to invoke it
@@ -118,9 +124,10 @@ with a Master API Key. Full transcript: `LIVE-TEST.md`.
   `rollout_decision: "variant"` and `rollout_variant: 37163`. After
   completion all 6 tested identities resolved to treatment. Rollback
   with `flag update --weight treatment=0 --yes` returned everyone to
-  control. The test Master API Key is still active: revoke it in the
-  dashboard (ProveIt Test organisation, Organisation Settings, API
-  Access). It is scoped to the throwaway organisation only.
+  control. The test Master API Key was revoked in the dashboard on
+  26 Nov 2026 at 18:32 WITA (verified: zero API keys remaining in the
+  ProveIt Test organisation). It was scoped to the throwaway
+  organisation only.
 
 ## Honest limits
 
@@ -148,10 +155,11 @@ with a Master API Key. Full transcript: `LIVE-TEST.md`.
 
 Track 04, Flagsmith Agent Skills, $500. Submission closes 29 Nov 2026
 20:00 IST (22:30 WITA). This repo is the submission package: the skill,
-its scripts and references, this README, the demo run log, and a demo
-video (recorded 29 Nov, linked here when ready). No demo video is in this
-repo yet. Nothing here touches the Track 01 OnboardLift app, its
-experiment, or its repository.
+its scripts and references, this README, the demo run log, and the demo
+video: https://www.youtube.com/watch?v=ITWxVVt5ibY (2:34, public, one
+video covering the OnboardLift experiment and the skill CLI run; the
+skill segment runs 2:40 to 3:00). Nothing here touches the Track 01
+OnboardLift app, its experiment, or its repository.
 
 ## License
 
